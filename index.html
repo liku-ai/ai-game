@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 幻境 vs 真實視界 - 兩選一鑑識大挑戰</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans TC', 'Orbitron', sans-serif;
+        }
+        /* 局部放大鏡效果 */
+        .zoom-container {
+            position: relative;
+            overflow: hidden;
+            cursor: zoom-in;
+        }
+        .zoom-lens {
+            position: absolute;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            width: 120px;
+            height: 120px;
+            background-repeat: no-repeat;
+            pointer-events: none;
+            display: none;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-purple-500 selection:text-white">
+
+    <!-- 頂部導覽列 -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-40 py-4 px-6">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl md:text-2xl font-black tracking-wider bg-gradient-to-r from-purple-400 via-pink-500 to-blue-400 bg-clip-text text-transparent flex items-center gap-2">
+                <i class="fa-solid fa-eye-slash animate-pulse"></i>
+                AI 幻境 vs 真實視界
+            </h1>
+            <div class="flex items-center gap-4">
+                <div class="bg-slate-800 px-3 py-1 rounded-full text-xs font-semibold text-purple-300 border border-purple-900/50">
+                    目前進度: <span id="progress-text" class="font-bold">1 / 10</span>
+                </div>
+                <div class="text-right hidden sm:block">
+                    <span class="text-xs text-slate-400">當前積分</span>
+                    <span id="score-text" class="block font-bold text-yellow-400">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 遊戲主畫面 -->
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="max-w-4xl w-full bg-slate-900/60 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl backdrop-blur-sm relative">
+            
+            <!-- 進度條 -->
+            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden mb-6">
+                <div id="progress-bar" class="bg-gradient-to-r from-purple-500 to-pink-500 h-full w-0 transition-all duration-300"></div>
+            </div>
+
+            <!-- 遊戲進行區 -->
+            <div id="game-play" class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                
+                <!-- 圖片展示區 (佔 7 格) -->
+                <div class="md:col-span-7 flex flex-col gap-2">
+                    <div class="relative rounded-2xl overflow-hidden border-2 border-slate-800 bg-black group zoom-container" id="image-wrapper">
+                        <!-- 待鑑識的圖片 -->
+                        <img id="challenge-image" 
+                             src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=800&q=80" 
+                             alt="待鑑定照片" 
+                             class="w-full h-[320px] md:h-[450px] object-cover transition-transform duration-200 select-none"
+                             onerror="handleImageError(this)">
+                        
+                        <!-- 放大鏡透鏡 -->
+                        <div id="zoom-lens" class="zoom-lens"></div>
+
+                        <!-- 提示浮動標籤 -->
+                        <span class="absolute top-4 left-4 bg-slate-950/80 backdrop-blur-md text-xs font-bold text-slate-300 px-3 py-1.5 rounded-full border border-slate-700 pointer-events-none">
+                            <i class="fa-solid fa-magnifying-glass mr-1"></i> 滑鼠移入可局部放大觀察
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 互動決策與解析區 (佔 5 格) -->
+                <div class="md:col-span-5 flex flex-col justify-center gap-6">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-purple-400">IMAGE INSPECTOR</span>
+                        <h2 class="text-2xl font-extrabold mt-1 text-white">這是一張真實照片，還是 AI 生成的圖片？</h2>
+                        <p class="text-slate-400 text-sm mt-2">請仔細觀察細節，包含邊緣、光影反射、以及背景中是否有不自然的模糊或結構混亂。</p>
+                    </div>
+
+                    <!-- 二選一按鈕組 -->
+                    <div id="button-group" class="grid grid-cols-1 gap-4">
+                        <button onclick="submitGuess('real')" class="flex items-center justify-between p-4 rounded-2xl bg-gradient-to-r from-slate-800 to-slate-800/80 border border-slate-700 hover:border-emerald-500 hover:from-slate-800 hover:to-emerald-950/20 active:scale-[0.98] transition-all duration-200 text-left group">
+                            <div class="flex items-center gap-3">
+                                <span class="w-10 h-10 rounded-xl bg-slate-700 group-hover:bg-emerald-500/20 flex items-center justify-center text-emerald-400 transition-colors">
+                                    <i class="fa-solid fa-camera text-lg"></i>
+                                </span>
+                                <div>
+                                    <span class="block font-bold text-white text-lg">📷 真實拍攝的照片</span>
+                                    <span class="text-xs text-slate-400">無 AI 後期生成介入</span>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-slate-500 group-hover:translate-x-1 transition-transform"></i>
+                        </button>
+
+                        <button onclick="submitGuess('ai')" class="flex items-center justify-between p-4 rounded-2xl bg-gradient-to-r from-slate-800 to-slate-800/80 border border-slate-700 hover:border-purple-500 hover:from-slate-800 hover:to-purple-950/20 active:scale-[0.98] transition-all duration-200 text-left group">
+                            <div class="flex items-center gap-3">
+                                <span class="w-10 h-10 rounded-xl bg-slate-700 group-hover:bg-purple-500/20 flex items-center justify-center text-purple-400 transition-colors">
+                                    <i class="fa-solid fa-robot text-lg"></i>
+                                </span>
+                                <div>
+                                    <span class="block font-bold text-white text-lg">🤖 AI 生成的圖片</span>
+                                    <span class="text-xs text-slate-400">使用 Midjourney / Stable Diffusion 等生成</span>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-slate-500 group-hover:translate-x-1 transition-transform"></i>
+                        </button>
+                    </div>
+
+                    <!-- 解析回饋卡片 (預設隱藏) -->
+                    <div id="explanation-card" class="hidden transform translate-y-4 opacity-0 transition-all duration-300">
+                        <div id="result-badge" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold mb-3">
+                            <!-- 動態插入答對/答錯 -->
+                        </div>
+                        <div class="bg-slate-850 border border-slate-800 rounded-2xl p-4 text-sm">
+                            <h4 class="font-bold text-slate-200 mb-1 flex items-center gap-1 text-base">
+                                <i class="fa-solid fa-circle-info text-blue-400"></i>
+                                專家鑑識報告：
+                            </h4>
+                            <p id="explanation-text" class="text-slate-300 leading-relaxed">
+                                這裡會顯示解析內容。
+                            </p>
+                            <button onclick="nextQuestion()" class="mt-4 w-full py-3 px-4 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-bold rounded-xl shadow-lg shadow-purple-900/30 active:scale-95 transition-all text-center">
+                                下一關 <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 開始引導畫面 -->
+            <div id="start-screen" class="absolute inset-0 bg-slate-900 rounded-3xl p-8 flex flex-col items-center justify-center text-center z-20">
+                <div class="w-24 h-24 rounded-3xl bg-gradient-to-tr from-purple-500 to-pink-500 flex items-center justify-center text-white text-4xl shadow-xl shadow-purple-900/30 mb-6 animate-bounce">
+                    <i class="fa-solid fa-fingerprint"></i>
+                </div>
+                <h2 class="text-3xl md:text-4xl font-extrabold tracking-tight mb-3">
+                    你能一眼看穿 <span class="bg-gradient-to-r from-purple-400 to-pink-500 bg-clip-text text-transparent">AI 的破綻</span>嗎？
+                </h2>
+                <p class="text-slate-400 text-base max-w-lg mb-8 leading-relaxed">
+                    精選 10 張極度真假難辨的影像。考驗你的眼力、細節觀察力！善用圖片上的<b>「放大鏡效果」</b>仔細搜尋蛛絲馬跡。
+                </p>
+                <button onclick="startGame()" class="px-8 py-4 bg-gradient-to-r from-purple-500 via-pink-500 to-blue-500 hover:from-purple-600 hover:to-blue-600 text-white font-extrabold text-lg rounded-2xl shadow-lg shadow-pink-950/40 transform hover:-translate-y-1 active:translate-y-0 transition-all w-full max-w-xs">
+                    開始鑑定 <i class="fa-solid fa-play ml-1"></i>
+                </button>
+            </div>
+
+            <!-- 結算評分畫面 -->
+            <div id="game-over-screen" class="hidden absolute inset-0 bg-slate-900 rounded-3xl p-8 flex flex-col items-center justify-center text-center z-20">
+                <div class="w-24 h-24 rounded-full bg-yellow-500/10 border-2 border-yellow-500/30 flex items-center justify-center text-yellow-400 text-5xl mb-6">
+                    <i class="fa-solid fa-award"></i>
+                </div>
+                <h2 class="text-3xl font-extrabold mb-1">數位鑑識結算</h2>
+                <p class="text-slate-400 text-sm mb-6">恭喜完成所有挑戰！你的最終數據如下：</p>
+                
+                <div class="grid grid-cols-2 gap-6 w-full max-w-md mb-8">
+                    <div class="bg-slate-850 p-4 rounded-2xl border border-slate-800">
+                        <span class="text-xs text-slate-400 block mb-1">答對題數</span>
+                        <span class="text-3xl font-black text-emerald-400" id="final-correct-count">0 / 10</span>
+                    </div>
+                    <div class="bg-slate-850 p-4 rounded-2xl border border-slate-800">
+                        <span class="text-xs text-slate-400 block mb-1">榮獲稱號</span>
+                        <span class="text-lg font-bold text-yellow-400 block truncate" id="final-rank">高級偵探</span>
+                    </div>
+                </div>
+
+                <p id="rank-description" class="text-slate-300 text-sm max-w-sm mb-8 leading-relaxed">
+                    你的分析敏銳度極高！能精準抓出人工生成圖像的特異點。
+                </p>
+
+                <button onclick="startGame()" class="px-8 py-4 bg-slate-800 hover:bg-slate-700 text-white font-bold text-base rounded-2xl border border-slate-700 active:scale-95 transition-all w-full max-w-xs">
+                    重新挑戰 <i class="fa-solid fa-rotate-right ml-1"></i>
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 底部說明 -->
+    <footer class="py-6 border-t border-slate-900 bg-slate-950 text-center text-xs text-slate-600">
+        <div class="max-w-4xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-2">
+            <div>&copy; 2026 程式夥伴 - 真假圖片辨識學院</div>
+            <div class="flex gap-4">
+                <span>提示：AI 最常在手指、不規則背景紋理、衣服褶皺及文字中露出破綻！</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 遊戲邏輯與放大鏡控制 -->
+    <script>
+        // 10 道題目的精選資料庫
+        const questionDatabase = [
+            {
+                image: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=800&q=80",
+                type: "real",
+                explanation: "【真實照片】這是一張典型的人像攝影。請觀察她的髮絲，邊緣有與空氣中灰塵自然混合的逆光，皮膚表面具有天然微細的毛孔紋理和相機鏡頭造成的正常雜訊，沒有 AI 常見的塑膠感抹平。"
+            },
+            {
+                image: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80",
+                type: "ai",
+                explanation: "【AI 生成】這是一幅數位生成藝術。雖然線條極具未來感，但仔細觀察，幾何圖形交錯的地方缺乏任何實體物理接縫與合理重力，光澤過於平滑且結構並不具備現實物理邏輯。"
+            },
+            {
+                image: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=800&q=80",
+                type: "real",
+                explanation: "【真實照片】這是東京街頭霓虹雨夜。雖然色彩極為迷幻，但背景中的「日文字體」完全正確、清晰、合乎文法。AI 在生成文字時，極容易將文字歪扭成無法辨識的符號符號。"
+            },
+            {
+                image: "https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?auto=format&fit=crop&w=800&q=80",
+                type: "ai",
+                explanation: "【AI 生成】這幅奇幻森林影像呈現出不自然的對稱與發光。花瓣與葉片的邊緣自帶虛擬光源（不符合單一頂光源或環境散射），葉脈走向不合常規，是典型的 AI 生成大自然奇觀。"
+            },
+            {
+                image: "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=800&q=80",
+                type: "real",
+                explanation: "【真實照片】打鍵盤的手部特寫。手部是判斷真假的重要依據。這隻手擁有極其清晰的關節指甲細節，且手指數量正確（五隻），指關節的皮褶光影非常具有物理感，證明為真人。"
+            },
+            {
+                image: "https://images.unsplash.com/photo-1511919884226-fd3cad34687c?auto=format&fit=crop&w=800&q=80",
+                type: "ai",
+                explanation: "【AI 生成】這台前衛概念跑車反射出無懈可擊的高光，但如果用放大鏡觀察車窗與車身烤漆，會發現它完全沒有映射出周遭環境的任何實際倒影（如旁邊的大樓、樹木），這在物理光學上是不可能的。"
+            },
+            {
+                image: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80",
+                type: "real",
+                explanation: "【真實照片】一盤煎牛排與配菜。盤子邊緣有些微不對稱的油漬，配菜迷迭香的分佈非常凌亂自然。AI 往往會將食物做得過分晶瑩剔透、毫無雜質且盤子過分對稱乾淨。"
+            },
+            {
+                image: "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=800&q=80",
+                type: "ai",
+                explanation: "【AI 生成】絢麗的幾何抽象雕塑。雖然震撼，但幾何拼接處缺乏任何螺絲、接縫、材質卡榫或物理承重結構，這是完全脱離力學結構的典型純數位AI圖像。"
+            },
+            {
+                image: "https://images.unsplash.com/photo-1533738363-b7f9aef128ce?auto=format&fit=crop&w=800&q=80",
+                type: "real",
+                explanation: "【真實照片】戴著墨鏡的貓。這看似荒謬的畫面其實是真貓拍照！請仔細用放大鏡看：貓毛極其自然地穿插穿過墨鏡支架，墨鏡鏡面上更完美反射出戶外拍攝時的天空與草地倒影！"
+            },
+            {
+                image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
+                type: "real",
+                explanation: "【真實照片】夕陽下的完美沙灘。這是一張經典的風光攝影作品。雖然天空色彩太過動人，但雲層的邊緣光衰減與波浪泡沫的物理細緻度完全符合真實流體力學。這不是生成圖片，而是大自然的鬼斧神工！"
+            }
+        ];
+
+        // 遊戲狀態變數
+        let shuffledQuestions = [];
+        let currentIdx = 0;
+        let score = 0;
+        let answered = false;
+
+        // 當網頁載入時
+        window.onload = function() {
+            // 先初始化，但不隱藏開始畫面
+        };
+
+        // 備份圖片防爆 (如果 Unsplash 暫時讀取失敗)
+        function handleImageError(img) {
+            img.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='450' viewBox='0 0 800 450'><rect width='100%' height='100%' fill='%231e293b'/><text x='50%' y='50%' font-size='24' fill='%2364748b' font-family='sans-serif' text-anchor='middle'>圖片加載中或已被防盜鏈阻擋...</text></svg>";
+        }
+
+        // 開始遊戲
+        function startGame() {
+            score = 0;
+            currentIdx = 0;
+            answered = false;
+            
+            // 隨機洗牌題目順序
+            shuffledQuestions = [...questionDatabase].sort(() => Math.random() - 0.5);
+            
+            // 隱藏開始與結束畫面
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+            
+            // 載入第一題
+            loadQuestion();
+        }
+
+        // 載入題目
+        function loadQuestion() {
+            answered = false;
+            const q = shuffledQuestions[currentIdx];
+            
+            // 1. 更新進度與分數
+            document.getElementById('progress-text').innerText = `${currentIdx + 1} / 10`;
+            document.getElementById('progress-bar').style.width = `${(currentIdx + 1) * 10}%`;
+            document.getElementById('score-text').innerText = score;
+
+            // 2. 更換圖片
+            const challengeImg = document.getElementById('challenge-image');
+            challengeImg.src = q.image;
+
+            // 3. 重設按鈕狀態與解析卡片
+            const buttons = document.querySelectorAll('#button-group button');
+            buttons.forEach(btn => {
+                btn.disabled = false;
+                btn.classList.remove('opacity-40', 'border-emerald-500', 'border-purple-500', 'from-emerald-950/20', 'from-purple-950/20', 'border-red-500', 'from-red-950/20');
+                btn.classList.add('border-slate-700', 'from-slate-800', 'to-slate-800/80');
+            });
+
+            const explanationCard = document.getElementById('explanation-card');
+            explanationCard.classList.add('hidden', 'opacity-0', 'translate-y-4');
+
+            // 4. 重設放大鏡背景
+            setTimeout(() => {
+                initZoomLens();
+            }, 300); // 確保圖片已載入
+        }
+
+        // 提交玩家猜測
+        function submitGuess(guess) {
+            if (answered) return;
+            answered = true;
+
+            const q = shuffledQuestions[currentIdx];
+            const isCorrect = guess === q.type;
+            const feedbackCard = document.getElementById('explanation-card');
+            const resultBadge = document.getElementById('result-badge');
+            const buttons = document.querySelectorAll('#button-group button');
+
+            // 禁用按鈕點擊
+            buttons.forEach(btn => btn.disabled = true);
+
+            if (isCorrect) {
+                score += 10;
+                document.getElementById('score-text').innerText = score;
+
+                // 答對視覺回饋
+                resultBadge.className = "inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold mb-3 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+                resultBadge.innerHTML = `<i class="fa-solid fa-circle-check"></i> 答對了！你擁有極致眼力！`;
+            } else {
+                // 答錯視覺回饋
+                resultBadge.className = "inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold mb-3 bg-red-500/15 text-red-400 border border-red-500/30";
+                resultBadge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> 答錯了！被 AI 幻象欺騙了！`;
+            }
+
+            // 將解析內容塞入卡片
+            document.getElementById('explanation-text').innerText = q.explanation;
+
+            // 秀出專家解析卡片
+            feedbackCard.classList.remove('hidden');
+            setTimeout(() => {
+                feedbackCard.classList.remove('opacity-0', 'translate-y-4');
+            }, 50);
+        }
+
+        // 前進下一關
+        function nextQuestion() {
+            currentIdx++;
+            if (currentIdx < 10) {
+                loadQuestion();
+            } else {
+                endGame();
+            }
+        }
+
+        // 結算與遊戲結束
+        function endGame() {
+            document.getElementById('game-over-screen').classList.remove('hidden');
+            
+            // 結算數據顯示
+            const correctCount = score / 10;
+            document.getElementById('final-correct-count').innerText = `${correctCount} / 10`;
+
+            // 決定稱號與描述
+            let rank = "";
+            let description = "";
+
+            if (correctCount === 10) {
+                rank = "👁️ 終極真假鑑識大師";
+                description = "完美通關！在你面前，AI 的任何蛛絲馬跡都無所遁形。你就是傳說中的數位魔鬼終結者！";
+            } else if (correctCount >= 8) {
+                rank = "🕵️ 高級數碼偵探";
+                description = "你的眼力極高，善於捕捉細節！AI 的不自然光澤和微小瑕疵基本上都逃不過你的眼睛。";
+            } else if (correctCount >= 5) {
+                rank = "🧐 視覺觀察員";
+                description = "擁有中等水準的辨識度。有些精妙的 AI 圖片還會讓你稍微猶豫，多練習觀察手指和文字，你會變得更強！";
+            } else if (correctCount >= 3) {
+                rank = "👓 輕度近視患者";
+                description = "你很容易被色彩鮮艷、外表亮麗的 AI 假圖所吸引。記得，越是完美精緻的東西，越要注意細節喔！";
+            } else {
+                rank = "🙈 AI 盲眼人";
+                description = "哎呀！你完全融入了 AI 創造的虛擬矩陣世界。多仔細看看背景細節、光影不對稱，這有助於重返現實世界！";
+            }
+
+            document.getElementById('final-rank').innerText = rank;
+            document.getElementById('rank-description').innerText = description;
+        }
+
+
+        // 放大鏡邏輯實作
+        const imageWrapper = document.getElementById('image-wrapper');
+        const challengeImage = document.getElementById('challenge-image');
+        const zoomLens = document.getElementById('zoom-lens');
+
+        function initZoomLens() {
+            // 只有在非觸控裝置（或有滑鼠時）才順暢運作，這符合響應式
+            imageWrapper.addEventListener('mousemove', moveLens);
+            imageWrapper.addEventListener('mouseenter', showLens);
+            imageWrapper.addEventListener('mouseleave', hideLens);
+
+            // 當圖片載入後，更新放大鏡的背景圖片
+            zoomLens.style.backgroundImage = `url('${challengeImage.src}')`;
+        }
+
+        function showLens() {
+            zoomLens.style.display = "block";
+        }
+
+        function hideLens() {
+            zoomLens.style.display = "none";
+        }
+
+        function moveLens(e) {
+            // 取得圖片相對於視窗的座標位置
+            const rect = challengeImage.getBoundingClientRect();
+            
+            // 計算滑鼠在圖片內的位置 (百分比)
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            // 確保放大鏡在中心
+            let lensX = x - (zoomLens.offsetWidth / 2);
+            let lensY = y - (zoomLens.offsetHeight / 2);
+
+            // 限制透鏡不超出圖片邊框
+            if (lensX < 0) lensX = 0;
+            if (lensY < 0) lensY = 0;
+            if (lensX > rect.width - zoomLens.offsetWidth) lensX = rect.width - zoomLens.offsetWidth;
+            if (lensY > rect.height - zoomLens.offsetHeight) lensY = rect.height - zoomLens.offsetHeight;
+
+            zoomLens.style.left = lensX + "px";
+            zoomLens.style.top = lensY + "px";
+
+            // 放大比例計算 (背景位置移動)
+            const ratioX = challengeImage.naturalWidth / rect.width;
+            const ratioY = challengeImage.naturalHeight / rect.height;
+
+            const bgX = -(x * ratioX - zoomLens.offsetWidth / 2);
+            const bgY = -(y * ratioY - zoomLens.offsetHeight / 2);
+
+            zoomLens.style.backgroundImage = `url('${challengeImage.src}')`;
+            zoomLens.style.backgroundSize = (challengeImage.naturalWidth) + "px " + (challengeImage.naturalHeight) + "px";
+            zoomLens.style.backgroundPosition = bgX + "px " + bgY + "px";
+        }
+
+        // 初始化
+        initZoomLens();
+    </script>
+</body>
+</html>
